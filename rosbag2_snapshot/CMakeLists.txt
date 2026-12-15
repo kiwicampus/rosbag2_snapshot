@@ -253,6 +253,12 @@ if(BUILD_TESTING)
   target_include_directories(test_compression_override PRIVATE include)
   target_link_libraries(test_compression_override ${library_name})
 
+  ament_add_gtest(test_ingest_throttle
+    test/test_ingest_throttle.cpp
+  )
+  target_include_directories(test_ingest_throttle PRIVATE include)
+  target_link_libraries(test_ingest_throttle ${library_name})
+
   if(ROSBAG2_SNAPSHOT_HAVE_H264)
     ament_add_gtest(test_ffmpeg_encoder
       test/test_ffmpeg_encoder.cpp

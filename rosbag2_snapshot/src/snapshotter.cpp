@@ -781,6 +781,7 @@ Snapshotter::Snapshotter(const rclcpp::NodeOptions & options)
     details.pc_compression_opts_ = pair.first.pc_compression_opts_;
     details.throttle_period = pair.first.throttle_period;
     details.h264_throttle_skip = pair.first.h264_throttle_skip;
+    details.ingest_throttle = pair.first.ingest_throttle;
     details.is_shm = pair.first.is_shm;
     {
       std::unique_lock<std::shared_mutex> write_lock(buffers_lock_);
@@ -1150,6 +1151,7 @@ void Snapshotter::parseOptionsFromParams()
       {
         h264_throttle_skip = false;
       }
+      const bool ingest_throttle = declare_parameter<bool>(prefix + ".ingest_throttle", false);
   
       try {
         opts.duration_limit_ = rclcpp::Duration::from_seconds(
@@ -1196,6 +1198,7 @@ void Snapshotter::parseOptionsFromParams()
       dets.default_bag_duration = options_.default_duration_limit_;
       dets.throttle_period = throttle_period;
       dets.h264_throttle_skip = h264_throttle_skip;
+      dets.ingest_throttle = ingest_throttle && throttle_period > 0.0;
 
       if(dets.override_old_timestamps)
       {
@@ -1225,6 +1228,11 @@ void Snapshotter::parseOptionsFromParams()
       if(dets.throttle_period > 0.0)
       {
         RCLCPP_DEBUG(get_logger(), "Throttle period: %f for topic %s messages subsampled", dets.throttle_period, topic.c_str());
+      }
+
+      if(dets.ingest_throttle)
+      {
+        RCLCPP_INFO(get_logger(), "Topic %s is buffered at most every %f s", topic.c_str(), dets.throttle_period);
       }
 
       options_.topics_.insert(
@@ -1315,13 +1323,21 @@ void Snapshotter::subscribe(
 {
   RCLCPP_DEBUG(get_logger(), "Subscribing to %s", topic_details.name.c_str());
 
+  // Callbacks of one subscription never overlap (default callback group), so the gate needs no lock
+  auto gate = std::make_shared<IngestThrottle>(IngestThrottle{
+    topic_details.ingest_throttle ? static_cast<int64_t>(topic_details.throttle_period * 1e9) : 0});
+
 #ifdef ROSBAG2_SNAPSHOT_HAVE_SHM_ROS
   if (topic_details.is_shm) {
     // Sensor data QoS matches the shm_ros announcers whatever QoS the raw topic is configured with
     auto shm_sub = create_subscription<shm_ros::msg::ShmImage>(
       topic_details.name, rclcpp::SensorDataQoS(),
-      [this, queue, reader = std::make_shared<shm_ros::ImageReader>(topic_details.name)](
+      [this, queue, gate, reader = std::make_shared<shm_ros::ImageReader>(topic_details.name)](
         const shm_ros::msg::ShmImage::ConstSharedPtr msg) {
+        // Before the copy and serialization, which are what a dropped frame saves
+        if (!gate->admit(now().nanoseconds())) {
+          return;
+        }
         const uint8_t * pixels = reader->frame_from(*msg);
         if (pixels == nullptr) {
           RCLCPP_ERROR_ONCE(get_logger(), "Cannot read shm frame: %s", reader->last_error().c_str());
@@ -1356,19 +1372,15 @@ void Snapshotter::subscribe(
   }
 #endif
 
-  auto opts = rclcpp::SubscriptionOptions{};
-  opts.topic_stats_options.state = rclcpp::TopicStatisticsState::Enable;
-  opts.topic_stats_options.publish_topic = topic_details.name + "/statistics";
-
   auto sub = create_generic_subscription(
     topic_details.name,
     topic_details.type,
     topic_details.qos,
-    [this, queue](std::shared_ptr<const rclcpp::SerializedMessage> msg) {
-      topicCb(msg, queue);
-    },
-    opts
-  );
+    [this, queue, gate](std::shared_ptr<const rclcpp::SerializedMessage> msg) {
+      if (gate->admit(now().nanoseconds())) {
+        topicCb(msg, queue);
+      }
+    });
 
   queue->setSubscriber(sub);
 }

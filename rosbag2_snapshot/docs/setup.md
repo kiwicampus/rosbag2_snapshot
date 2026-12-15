@@ -127,6 +127,7 @@ Only topics listed in `topics` read these keys.
 | `old_messages_to_keep` | int | `-1` | Also write up to N messages from before `start_time` |
 | `override_old_timestamps` | bool | `false` | See [Timestamps](#timestamps) |
 | `h264_throttle_skip` | bool | `false` | Ignore `throttle_period` while the topic is written as H264 |
+| `ingest_throttle` | bool | `false` | Also apply `throttle_period` when buffering, so dropped messages cost no copy or memory. Every capture of the topic then gets that rate, including unthrottled, interval and H264 ones |
 | `compression.enabled` | bool | `false` | Compress this topic when written. Read for `sensor_msgs/msg/Image` topics only |
 | `compression.format` | string | `jpg` | `jpg`, `jpeg` or `png`. Any other value, `h264` included, disables compression with an error |
 | `compression.jpg_quality` | int | `95` | 0 to 100 |
@@ -504,9 +505,6 @@ lists the buffered topics, from the next state change on (see
   compression settings. Discovery includes the node's own publishers. A
   topic advertised with no type or with more than one type is skipped, with
   an error logged on every poll.
-- Each subscription requests topic statistics on `<topic>/statistics`.
-  rclcpp versions whose generic subscriptions do not support topic
-  statistics, ROS 2 Iron included, publish nothing there.
 - The `snapshotter` executable runs the node in a single-threaded executor
   with intra-process communication enabled. Captures write on their own
   threads.

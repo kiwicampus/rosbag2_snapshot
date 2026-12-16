@@ -935,6 +935,8 @@ ImageCompressionOptions Snapshotter::getCompressionOptions(std::string topic)
 void Snapshotter::parseOptionsFromParams()
 {
   std::vector<std::string> topics{};
+  // Default for every topic's ingest_throttle
+  const bool default_ingest_throttle = declare_parameter<bool>("ingest_throttle", false);
 
   try {
     options_.default_duration_limit_ = rclcpp::Duration::from_seconds(
@@ -1151,7 +1153,7 @@ void Snapshotter::parseOptionsFromParams()
       {
         h264_throttle_skip = false;
       }
-      const bool ingest_throttle = declare_parameter<bool>(prefix + ".ingest_throttle", false);
+      const bool ingest_throttle = declare_parameter<bool>(prefix + ".ingest_throttle", default_ingest_throttle);
   
       try {
         opts.duration_limit_ = rclcpp::Duration::from_seconds(

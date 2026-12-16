@@ -102,6 +102,7 @@ for a `double`) fails node startup.
 | `default_memory_limit` | double | `300.0` | Per-topic buffer size limit, MB (1 MB = 1,000,000 bytes; fractions allowed). Negative = no limit. `0` drops every message of the topics that inherit it |
 | `total_memory_limit` | double | `0.0` | Cap across all buffers combined, MB (fractions allowed). `<= 0` = no shared cap |
 | `max_post_duration_s` | double | `300.0` | Longest accepted `post_duration_s`. `<= 0` disables forward captures |
+| `ingest_throttle` | bool | `false` | Default for each topic's `ingest_throttle` |
 | `rosbag_preset_profile` | string | `"zstd_small"` | MCAP storage preset used when a goal leaves its own empty: `none`, `fastwrite`, `zstd_fast` or `zstd_small`. Any other value makes every goal using it abort |
 | `interval_single_msg_types` | string[] | `[]` | Extra message types narrowed to one message by `interval_mode_single_msg` |
 | `capture_profiles_dir` | string | `""` | Directory of capture profiles. Empty = no profiles |
@@ -127,7 +128,7 @@ Only topics listed in `topics` read these keys.
 | `old_messages_to_keep` | int | `-1` | Also write up to N messages from before `start_time` |
 | `override_old_timestamps` | bool | `false` | See [Timestamps](#timestamps) |
 | `h264_throttle_skip` | bool | `false` | Ignore `throttle_period` while the topic is written as H264 |
-| `ingest_throttle` | bool | `false` | Also apply `throttle_period` when buffering, so dropped messages cost no copy or memory. Every capture of the topic then gets that rate, including unthrottled, interval and H264 ones |
+| `ingest_throttle` | bool | node's `ingest_throttle` | Also apply `throttle_period` when buffering, so dropped messages cost no copy or memory. Every capture of the topic then gets that rate, including unthrottled, interval and H264 ones |
 | `compression.enabled` | bool | `false` | Compress this topic when written. Read for `sensor_msgs/msg/Image` topics only |
 | `compression.format` | string | `jpg` | `jpg`, `jpeg` or `png`. Any other value, `h264` included, disables compression with an error |
 | `compression.jpg_quality` | int | `95` | 0 to 100 |

@@ -14,15 +14,15 @@ TEST(IngestThrottle, DisabledAdmitsEverything)
 
 TEST(IngestThrottle, KeepsOneMessagePerPeriod)
 {
-  // 30 Hz frames through a 0.2 s gate
+  // 10 Hz frames (the USB cameras' publish rate) through a 0.2 s gate
   IngestThrottle gate{200'000'000};
   const int64_t start = 1'000'000'000'000;
   int admitted = 0;
-  for (int64_t i = 0; i < 300; ++i) {
-    admitted += gate.admit(start + i * 33'333'333);
+  for (int64_t i = 0; i < 100; ++i) {
+    admitted += gate.admit(start + i * 100'000'000);
   }
-  // 10 s of frames: the first, then one every 7th frame (0.233 s)
-  EXPECT_EQ(admitted, 43);
+  // 10 s of frames: the first, then every 3rd frame (0.3 s)
+  EXPECT_EQ(admitted, 34);
 }
 
 TEST(IngestThrottle, AdmitsTheFirstMessageAndDropsWithinThePeriod)

@@ -107,6 +107,26 @@ struct PointcloudCompressionOptions
   double resolution = 0.001;  // quantization resolution in meters for FLOAT32 fields
 };
 
+// Gate for TopicDetails::ingest_throttle: admits a message only if period_ns passed since the
+// last admitted one. period_ns <= 0 admits everything.
+struct IngestThrottle
+{
+  int64_t period_ns = 0;
+  int64_t last_ns = 0;
+
+  bool admit(int64_t now_ns)
+  {
+    if (period_ns <= 0) {
+      return true;
+    }
+    if (now_ns - last_ns <= period_ns) {
+      return false;
+    }
+    last_ns = now_ns;
+    return true;
+  }
+};
+
 struct TopicDetails
 {
   std::string name;
@@ -121,6 +141,9 @@ struct TopicDetails
   double throttle_period = -1.0;  // min seconds between saved messages
   // If true (and H264 enabled), throttle_period is ignored and every message is saved.
   bool h264_throttle_skip = false;
+  // Apply throttle_period when buffering too, so dropped messages cost no copy or memory.
+  // Every capture then gets the throttled rate, even unthrottled, interval or H264 ones.
+  bool ingest_throttle = false;
   // In a forward capture, whether arrivals after the trigger are included.
   bool include_post_trigger = true;
   // shm_ros/msg/ShmImage entry: subscribed as ShmImage (the launch remaps the topic to its ring),
